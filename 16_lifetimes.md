@@ -50,6 +50,12 @@ The Borrow Checker proves this safety by looking at the **Lifetime** of every va
 Usually, the compiler infers lifetimes automatically. But if a function takes two references and returns one reference, the compiler gets confused: *"Which of the two input references are you returning? What if the one you return gets destroyed first?"*
 In these cases, you must add **Lifetime Annotations** (`'a`) to tell the compiler how the references relate to each other.
 
+### Advanced Lifetimes: Subtyping, Bounds, and HRTB
+As you advance in Rust, you will encounter more complex lifetime scenarios:
+1. **Lifetime Bounds (`T: 'a`)**: Just like Trait bounds, you can specify that a generic type `T` must live *at least as long as* lifetime `'a`. This is crucial when storing generic types inside structs that contain references.
+2. **Subtyping and Variance**: Rust does not have traditional object-oriented subtyping, but it has *lifetime subtyping*. If lifetime `'long` outlives `'short`, then `&'long T` is a subtype of `&'short T`. This allows you to pass a long-lived reference where a short-lived one is expected (Covariance).
+3. **Higher-Rank Trait Bounds (HRTB)**: Sometimes a closure or trait needs to accept a reference with *any* lifetime. You express this using `for<'a>`, meaning "for all lifetimes `'a`".
+
 ---
 
 ## Internal Working: The Borrow Checker
