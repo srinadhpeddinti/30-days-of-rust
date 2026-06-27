@@ -58,22 +58,69 @@ When you call `map.insert("Alice", 100)`, Rust doesn't just put "Alice" in the n
 
 ## Visual Explanation
 
-Let's visualize the `.entry().or_insert()` API. This is one of Rust's most powerful patterns for HashMaps. It allows you to check if a key exists and insert a default value if it doesn't, all in one fluent, highly-optimized step.
-
-### Mermaid Diagram: The Entry API
+### Diagram 1: HashMap -- Hash Function to Bucket
 
 ```mermaid
-flowchart TD
-    Start([Call map.entry("Blue").or_insert(50)]) --> CheckHash{Does Key 'Blue' exist?}
-    
-    CheckHash -->|Yes| ReturnRef[Return mutable reference to existing value]
-    CheckHash -->|No| InsertNew[Insert 'Blue': 50]
-    
-    InsertNew --> ReturnRefNew[Return mutable reference to newly inserted 50]
-    
-    ReturnRef --> End([Can mutate the value directly via the reference])
-    ReturnRefNew --> End
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph Keys["Keys"]
+        K1["Alice"]
+        K2["Bob"]
+        K3["Charlie"]
+    end
+
+    Hash["SipHash-1-3
+    Hash Function"]
+
+    subgraph Table["Hash Table Buckets"]
+        B1["Bucket 1: Alice -> 85"]
+        B2["Bucket 2: Bob -> 92"]
+        B3["Bucket 3: Charlie -> 78"]
+    end
+
+    K1 --> Hash --> B1
+    K2 --> Hash --> B2
+    K3 --> Hash --> B3
+
+    classDef key fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef hash fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef bucket fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class K1,K2,K3 key
+    class Hash hash
+    class B1,B2,B3 bucket
 ```
+
+### Diagram 2: HashMap vs HashSet
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    subgraph HM["HashMap K V"]
+        HMD["Key-Value pairs
+        Lookup by key O(1) avg
+        e.g. scores: HashMap<String, i32>"]
+    end
+    subgraph HS["HashSet T"]
+        HSD["Unique values only
+        Membership test O(1) avg
+        e.g. unique_words: HashSet<String>"]
+    end
+
+    Note["HashSet is just HashMap with unit value () internally"]
+    HS -.-> Note
+
+    classDef hm fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef hs fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class HMD hm
+    class HSD hs
+```
+
 
 ---
 

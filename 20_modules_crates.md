@@ -56,36 +56,63 @@ To the compiler, your entire project is just one massive file. Modules are just 
 
 ## Visual Explanation
 
-Let's visualize how the `mod` keyword connects different files into a single tree structure that the compiler can understand.
-
-### Mermaid Diagram: The Module Tree
+### Diagram 1: Module Tree Structure
 
 ```mermaid
-graph TD
-    subgraph Package (hello_cargo)
-        Cargo[Cargo.toml]
-        
-        subgraph Crate Root
-            Main[src/main.rs<br>Declares: mod network;]
-        end
-        
-        subgraph File: src/network.rs
-            NetMod[Module: network<br>Declares: pub mod server;]
-        end
-        
-        subgraph File: src/network/server.rs
-            ServerMod[Module: server<br>Declares: pub fn connect()]
-        end
-    end
-    
-    Cargo -.-> Main
-    Main -->|Finds file based on mod declaration| NetMod
-    NetMod -->|Finds file inside folder| ServerMod
-    
-    style Main fill:#2e7d32,color:#fff
-    style NetMod fill:#1565c0,color:#fff
-    style ServerMod fill:#1565c0,color:#fff
+---
+config:
+  theme: forest
+  layout: elk
+---
+flowchart TD
+    Crate["crate root
+    src/main.rs or lib.rs"]
+    Crate --> FE["mod front_of_house"]
+    Crate --> BE["mod back_of_house"]
+
+    FE --> Hosting["pub mod hosting
+    pub fn add_to_waitlist()
+    pub fn seat_at_table()"]
+    FE --> Serving["mod serving
+    fn take_order()"]
+    BE --> Kitchen["struct Breakfast
+    fn fix_incorrect_order()"]
+
+    classDef root fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef module fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef item fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Crate root
+    class FE,BE,Hosting,Serving module
+    class Kitchen item
 ```
+
+### Diagram 2: Visibility Rules
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart LR
+    subgraph Visibility["Visibility Levels (least to most)"]
+        Priv["private (default)
+        Current module only"]
+        PubCrate["pub(crate)
+        Anywhere in this crate"]
+        PubSuper["pub(super)
+        Parent module only"]
+        Pub["pub
+        Everywhere including external crates"]
+    end
+
+    Priv -->|"increases visibility"| PubCrate --> PubSuper --> Pub
+
+    classDef low fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    classDef high fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Priv low
+    class Pub high
+```
+
 
 ---
 

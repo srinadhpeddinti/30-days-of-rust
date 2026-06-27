@@ -60,33 +60,108 @@ Almost all primitive types in Rust are `Send` and `Sync`. `Rc` explicitly opts o
 
 ## Visual Explanation
 
-Let's visualize the architecture of `Arc<Mutex<T>>`. Ten different threads can all hold an `Arc` pointer. When they want to modify the data, they must acquire the Lock on the Mutex.
-
-### Mermaid Diagram: Shared State Concurrency
+### Diagram 1: Message Passing via Channels (sequenceDiagram)
 
 ```mermaid
-graph TD
-    subgraph "Thread 1"
-        A1[Arc Clone 1]
+---
+config:
+  theme: neutral
+---
+sequenceDiagram
+    participant Main as Main Thread
+    participant Chan as Channel (mpsc)
+    participant Worker as Worker Thread
+
+    Main->>Worker: thread::spawn(move || { ... })
+    Note over Worker: Closure captures `tx` (sender)
+    Worker->>Chan: tx.send("hello from thread")
+    Note over Worker: Ownership of data moves INTO channel
+    Chan->>Main: rx.recv() — blocks until message arrives
+    Main->>Main: process received data
+    Note over Main: Message received safely
+    Worker-->>Main: thread finishes, handle.join()
+```
+
+### Diagram 2: `Arc<Mutex<T>>` — Shared Mutable State Across Threads
+
+```mermaid
+---
+config:
+  theme: neutral
+  layout: elk
+---
+flowchart TD
+    subgraph Threads["Worker Threads"]
+        T1["Thread 1
+        Arc clone"]
+        T2["Thread 2
+        Arc clone"]
+        T3["Thread 3
+        Arc clone"]
     end
-    subgraph "Thread 2"
-        A2[Arc Clone 2]
+
+    subgraph Heap["Shared Heap Memory"]
+        ARC["Arc<Mutex<i32>>
+        ref_count = 3"]
+        LOCK["🔒 Mutex Lock"]
+        DATA["i32 = 42"]
+        ARC --> LOCK --> DATA
     end
-    subgraph "Thread 3"
-        A3[Arc Clone 3]
+
+    T1 -->|"1. arc.lock().unwrap()"| LOCK
+    T2 -. "2. Blocked
+    (waiting for lock)" .-> LOCK
+    T3 -. "2. Blocked
+    (waiting for lock)" .-> LOCK
+
+    Unlock["✅ T1 releases lock
+    T2 or T3 can proceed"]
+    LOCK -.-> Unlock
+
+    classDef thread fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef locked fill:#F39C12,stroke:#D35400,stroke-width:2px,color:#fff
+    classDef data fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class T1,T2,T3 thread
+    class LOCK locked
+    class DATA,ARC data
+```
+
+### Diagram 3: The `Send` and `Sync` Marker Traits
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart LR
+    subgraph Send["Send Trait"]
+        SD["Ownership can be transferred
+        to another thread"]
+        SY["✅ String, Vec, Arc, Mutex
+        ❌ Rc (not Send!), raw *mut T"]
+        SD --> SY
     end
-    
-    subgraph "Heap Memory"
-        MutexWrap{Mutex Lock}
-        Data(Value: 0)
-        MutexWrap --- Data
+
+    subgraph Sync["Sync Trait"]
+        SYD["&T is safe to share
+        across multiple threads"]
+        SYY["✅ i32, &str, Arc<T> if T: Sync
+        ❌ RefCell (not Sync!), Cell"]
+        SYD --> SYY
     end
-    
-    A1 -->|1. Request Lock| MutexWrap
-    A2 -.->|2. Blocked (Waiting)| MutexWrap
-    A3 -.->|2. Blocked (Waiting)| MutexWrap
-    
-    style MutexWrap fill:#f57c00,stroke:#fff,color:#fff
+
+    Compiler["Rust Compiler
+    checks Send + Sync
+    at compile time"]
+    Send & Sync --> Compiler
+    Result["✅ If it compiles,
+    it is thread-safe"]
+    Compiler --> Result
+
+    classDef safe fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef unsafe fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class Send,Sync safe
+    class Result safe
 ```
 
 ---

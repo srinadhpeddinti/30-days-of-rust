@@ -62,31 +62,99 @@ When the Tokio Runtime (the Executor) receives your Future, it calls a method on
 
 ## Visual Explanation
 
-Let's visualize how the Tokio Executor multiplexes multiple Futures onto a single OS Thread using Polling.
-
-### Mermaid Diagram: The Async Executor
+### Diagram 1: The Future State Machine
 
 ```mermaid
-sequenceDiagram
-    participant OS as OS (Network IO)
-    participant Exec as Tokio Executor (Single Thread)
-    participant TaskA as Future A (Database)
-    participant TaskB as Future B (API Call)
+---
+config:
+  theme: base
+---
+stateDiagram-v2
+    [*] --> Created : async fn called
+    Created --> Pending : .await hit — waiting for I/O
+    Pending --> Polling : Executor polls the Future
+    Polling --> Pending : Poll::Pending — I/O not ready
+    Polling --> Ready : Poll::Ready(value) — I/O done!
+    Ready --> Completed : .await returns the value
+    Completed --> [*] : Future is consumed
 
-    Note over Exec: Runs event loop
-    Exec->>TaskA: poll()
-    TaskA->>OS: Send TCP Request
-    TaskA-->>Exec: Poll::Pending (Yields thread!)
-    
-    Exec->>TaskB: poll()
-    TaskB->>OS: Send API Request
-    TaskB-->>Exec: Poll::Pending (Yields thread!)
-    
-    Note over Exec: Thread is free!<br>Can do other work.
-    
-    OS-->>Exec: TCP Data Ready!
-    Exec->>TaskA: poll() (Resumes state machine)
-    TaskA-->>Exec: Poll::Ready(Data)
+    Pending : Waiting for OS event (network, timer, disk)
+    Polling : Executor calls .poll() on the Future
+    Ready : Data arrived — state machine resumes
+```
+
+### Diagram 2: Tokio Executor — Multiplexing Futures on One Thread
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+sequenceDiagram
+    participant OS as OS (epoll/kqueue)
+    participant Exec as Tokio Executor
+    participant A as Future A (DB query)
+    participant B as Future B (HTTP call)
+
+    Exec->>A: poll(cx)
+    A->>OS: TCP connect
+    A-->>Exec: Poll::Pending (yields thread!)
+
+    Exec->>B: poll(cx)
+    B->>OS: HTTP GET request
+    B-->>Exec: Poll::Pending (yields thread!)
+
+    Note over Exec: Thread is FREE — no blocking!
+
+    OS-->>Exec: TCP socket ready (Waker notified)
+    Exec->>A: poll(cx) — resume state machine
+    A-->>Exec: Poll::Ready(db_rows)
+
+    OS-->>Exec: HTTP response ready
+    Exec->>B: poll(cx) — resume state machine
+    B-->>Exec: Poll::Ready(http_body)
+```
+
+### Diagram 3: Async vs Threads — Concurrency Models Compared
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph Threads["OS Threads (1 thread per task)"]
+        direction TB
+        T1["Thread 1 — Task A
+        8MB stack each"]
+        T2["Thread 2 — Task B"]
+        T3["Thread 3 — Task C"]
+        CPU1["CPU context-switches
+        every millisecond"]
+        T1 & T2 & T3 --> CPU1
+    end
+
+    subgraph Async["Async Tasks (all on 1 thread)"]
+        direction TB
+        E["Tokio Executor
+        (1 or few OS threads)"]
+        FA["Future A"]
+        FB["Future B"]
+        FC["Future C"]
+        E -->|"polls"| FA
+        E -->|"polls"| FB
+        E -->|"polls"| FC
+        FA & FB & FC -->|"yield on .await"| E
+    end
+
+    Note1["Threads: Great for CPU-heavy work
+    Async: Great for I/O-heavy work
+    (10,000+ concurrent connections)"]
+
+    classDef thread fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef async_c fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class T1,T2,T3 thread
+    class E,FA,FB,FC async_c
 ```
 
 ---

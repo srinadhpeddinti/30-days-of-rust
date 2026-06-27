@@ -31,74 +31,170 @@ By the end of this day, you will understand:
 ## Deep Explanation
 
 ### The Tale of Two Strings
-Strings in Rust are notoriously confusing for beginners coming from languages like Python or JavaScript, where there is only one "String" type. In Rust, you must manage memory, which leads to two primary string types:
+Strings in Rust are notoriously confusing for beginners coming from Python or JavaScript, where a single `str` type handles everything. In Rust, memory is explicit, which leads to two primary string types:
 
-1. **`&str` (String Slice)**: 
-   - Fast, fixed-size, and immutable.
-   - It is a **reference** to a sequence of UTF-8 text somewhere in memory.
-   - String literals (e.g., `let name = "Alice";`) are of type `&'static str`. The text "Alice" is hardcoded directly into the final compiled executable binary.
-   
-2. **`String`**: 
-   - Growable, mutable, and owned.
-   - It is allocated on the **Heap**.
-   - If you need to append text, accept user input, or change the string at runtime, you must use a `String`.
+| Feature | `&str` (String Slice) | `String` (Owned String) |
+|:---|:---|:---|
+| **Storage** | Points to binary or heap memory | Allocated on the Heap |
+| **Ownership** | Borrowed (reference) | Owned |
+| **Mutability** | Immutable | Mutable (with `mut`) |
+| **Size** | Fixed (slice of existing memory) | Dynamic (can grow) |
+| **Creation** | `let s = "hello";` | `let s = String::from("hello");` |
+| **Use case** | Reading text, function parameters | Building/modifying text at runtime |
+
+1. **`&str` (String Slice)**:
+   - Fast, fixed-size, and immutable. It is a *reference* (pointer + length) to a sequence of UTF-8 bytes somewhere in memory.
+   - String literals (e.g., `let name = "Alice";`) are of type `&'static str`. The text `"Alice"` is hardcoded directly into the compiled executable binary in a read-only section. They live for the entire program.
+
+2. **`String`**:
+   - Growable, mutable, and **owned**. Allocated on the Heap at runtime.
+   - Internally, `String` is a wrapper around `Vec<u8>` that guarantees valid UTF-8 encoding.
+   - If you need to append text, accept user input, or generate a string dynamically, you must use `String`.
 
 ### Why Strings Can't Be Indexed
-In C or Python, you can grab the first character of a string using `name[0]`. **Rust forbids this.**
-Why? Because Rust strings are UTF-8 encoded. In UTF-8, a standard English letter takes 1 byte, but an emoji or a character in Hindi/Cyrillic might take 2, 3, or 4 bytes. If Rust allowed `name[0]`, it might return half of a character, resulting in invalid data. Instead, Rust forces you to be specific: do you want the first *byte* or the first *character*?
+In Python or C, you can grab the first character of a string with `s[0]`. **Rust forbids this entirely.**
+
+Why? Because Rust strings are **UTF-8 encoded**. In UTF-8:
+- An English letter takes **1 byte** (`'a'` = `0x61`)
+- A Hindi or Arabic letter can take **2-3 bytes**
+- An emoji can take **4 bytes** (`'😀'` = `0xF0 0x9F 0x98 0x80`)
+
+If Rust allowed `s[0]`, it might return the *first byte* of a multi-byte character — which is meaningless and represents invalid text. Instead, Rust forces you to be specific:
+- `s.bytes()` → iterate over raw bytes (`u8`)
+- `s.chars()` → iterate over Unicode Scalar Values (`char`)
 
 ---
 
 ## Internal Working: String Memory Layout
 
-A `String` in Rust is actually just a wrapper around a `Vec<u8>` (a vector of bytes) that guarantees the bytes form valid UTF-8. 
+A `String` stores **three values on the Stack** and the actual text **on the Heap**:
+1. A **Pointer** (`ptr`) → memory address of the first byte on the Heap
+2. A **Length** (`len`) → number of bytes currently used
+3. A **Capacity** (`cap`) → total bytes allocated (may be larger than len)
 
-When you create `let s = String::from("hello");`, three pieces of metadata are stored on the **Stack**:
-1. A **Pointer** to the actual text data on the Heap.
-2. The **Length** (how much memory is currently used).
-3. The **Capacity** (how much memory the OS allocated for it).
-
-The actual letters `h-e-l-l-o` are stored on the **Heap**.
+A `&str` stores only a **Pointer** and a **Length** on the Stack. No capacity, because it cannot grow.
 
 ---
 
 ## Visual Explanation
 
-Let's visualize how the Stack and the Heap interact when you create a `String` versus a string literal `&str`.
-
-### Mermaid Diagram: String Memory Architecture
+### Diagram 1: `String` vs `&str` Memory Architecture
 
 ```mermaid
-graph TD
-    subgraph Stack
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph Stack["Stack Frame"]
         direction TB
-        S[let s = String::from<br>'hello']
-        S_Ptr[Pointer]
-        S_Len[Length: 5]
-        S_Cap[Capacity: 5]
-        
-        S --> S_Ptr
-        S --> S_Len
-        S --> S_Cap
+        Str["String s
+        ─────────────────
+        ptr  →  (Heap addr)
+        len  =  5
+        cap  =  10"]
 
-        STR[let literal = <br>'world']
-        STR_Ptr[Pointer]
-        STR_Len[Length: 5]
-        
-        STR --> STR_Ptr
-        STR --> STR_Len
+        StrLit["&str literal
+        ─────────────────
+        ptr  →  (Binary addr)
+        len  =  5"]
     end
 
-    subgraph Heap
-        H_Data[ h | e | l | l | o ]
+    subgraph Heap["Heap (runtime allocation)"]
+        HD["[0] h
+        [1] e
+        [2] l
+        [3] l
+        [4] o
+        [5-9] (unused capacity)"]
     end
 
-    subgraph Compiled Binary
-        B_Data[ w | o | r | l | d ]
+    subgraph Binary["Compiled Binary (read-only)"]
+        BD["[0] w
+        [1] o
+        [2] r
+        [3] l
+        [4] d"]
     end
 
-    S_Ptr -->|Owns data on Heap| H_Data
-    STR_Ptr -->|Points to Hardcoded Binary| B_Data
+    Str -->|"ptr (owns this memory)"| HD
+    StrLit -->|"ptr (just views this)"| BD
+
+    classDef owned fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef borrowed fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef heap fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef binary fill:#F5EEF8,stroke:#7D3C98,stroke-width:2px
+    class Str owned
+    class StrLit borrowed
+    class HD heap
+    class BD binary
+```
+
+### Diagram 2: UTF-8 Encoding — Why Indexing Is Forbidden
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart LR
+    subgraph UTF8["UTF-8 Byte Representation"]
+        direction TB
+        E["'hello' (5 bytes)"]
+        H["byte[0] = 0x68 'h'"]
+        EL["byte[1] = 0x65 'e'"]
+        L1["byte[2] = 0x6C 'l'"]
+        L2["byte[3] = 0x6C 'l'"]
+        O["byte[4] = 0x6F 'o'"]
+        E --> H & EL & L1 & L2 & O
+    end
+
+    subgraph Emoji["'😀' (4 bytes — 1 char!)"]
+        direction TB
+        EM["'😀'"]
+        B0["byte[0] = 0xF0"]
+        B1["byte[1] = 0x9F"]
+        B2["byte[2] = 0x98"]
+        B3["byte[3] = 0x80"]
+        EM --> B0 & B1 & B2 & B3
+        Warn["❌ s[0] = 0xF0 is NOT '😀'
+        It's INVALID if read alone!"]
+        B0 --> Warn
+    end
+
+    classDef safe fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef danger fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class H,EL,L1,L2,O safe
+    class B0,B1,B2,B3,Warn danger
+```
+
+### Diagram 3: String Growth — Capacity vs Length
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart TB
+    S1["String::from('hi')
+    len=2, cap=2"]
+    S2["s.push_str(' world')
+    len=8, cap=8 (reallocated!)"]
+    S3["s.push('!')
+    len=9, cap=16 (doubled cap)"]
+
+    S1 -->|"heap realloc needed (len > cap)"| S2
+    S2 -->|"still within cap"| S3
+
+    note1["Rust doubles capacity
+    on realloc to amortize
+    allocation cost"]
+    S3 -.-> note1
+
+    classDef state fill:#EBF5FB,stroke:#2E86C1,stroke-width:2px
+    classDef note fill:#FEF9E7,stroke:#D4AC0D,stroke-width:2px
+    class S1,S2,S3 state
+    class note1 note
 ```
 
 ---

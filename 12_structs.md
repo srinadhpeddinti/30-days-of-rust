@@ -56,31 +56,69 @@ Because the fields are named, the compiler simply translates field names into me
 
 ## Visual Explanation
 
-Let's visualize the architecture of a Struct and its Implementation block.
-
-### Mermaid Diagram: Structs and Impl Blocks
+### Diagram 1: Struct Memory Layout
 
 ```mermaid
-classDiagram
-    class User {
-        <<Struct>>
-        +String username
-        +String email
-        +u64 sign_in_count
-        +bool active
-    }
-    
-    class UserImpl {
-        <<Impl User>>
-        +new(username, email) Associated Function
-        +deactivate(&mut self) Method
-        +print_email(&self) Method
-    }
-    
-    User <|-- UserImpl : Behaviors
-    
-    note for UserImpl "Data and Behavior\nare strictly separated!"
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph StackS["Stack -- Point struct"]
+        SP["Point
+        x: f64 = 1.0  (8 bytes)
+        y: f64 = 2.0  (8 bytes)
+        Total: 16 bytes contiguous"]
+    end
+
+    subgraph StackU["Stack -- User struct"]
+        SU["User
+        username: String -> Heap
+        email: String -> Heap
+        sign_in_count: u64"]
+    end
+
+    subgraph Heap["Heap"]
+        H1["'alice' bytes"]
+        H2["'alice@example.com' bytes"]
+    end
+
+    SU --> H1
+    SU --> H2
+
+    classDef stack fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef heap fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class SP,SU stack
+    class H1,H2 heap
 ```
+
+### Diagram 2: Struct Types in Rust
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+classDiagram
+    class NamedStruct {
+        <<struct>>
+        +field_name: Type
+        +another: Type
+        Named fields -- most common
+    }
+    class TupleStruct {
+        <<struct>>
+        Accessed by position 0 1 2
+        e.g. Color(u8, u8, u8)
+    }
+    class UnitStruct {
+        <<struct>>
+        No fields
+        Used as marker type
+        e.g. struct AlwaysEqual
+    }
+```
+
 
 ---
 

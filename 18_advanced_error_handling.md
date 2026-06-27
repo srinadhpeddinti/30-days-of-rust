@@ -54,33 +54,61 @@ Internally, this tells the compiler: "I will return a pointer on the Heap (`Box`
 
 ## Visual Explanation
 
-Let's visualize how the `?` operator uses the `From` trait to automatically convert errors up the call stack, unifying different failure modes into a single Custom Error enum.
-
-### Mermaid Diagram: Error Conversion via `From`
+### Diagram 1: Error Handling Strategy Decision Tree
 
 ```mermaid
+---
+config:
+  theme: neutral
+---
 flowchart TD
-    subgraph "Application Logic"
-        Start[Database Query Function]
-        Start --> FileOp[File::open()]
-        Start --> ParseOp[String::from_utf8()]
-    end
-    
-    FileOp -->|Fails!| IOError[std::io::Error]
-    ParseOp -->|Fails!| Utf8Error[std::string::FromUtf8Error]
-    
-    subgraph "The '?' Operator Magic"
-        IOError -->|Calls From::from| CustomEnum["MyError::FileError(io::Error)"]
-        Utf8Error -->|Calls From::from| CustomEnum2["MyError::ParseError(FromUtf8Error)"]
-    end
-    
-    CustomEnum --> Return[Returned as Result::Err(MyError)]
-    CustomEnum2 --> Return
-    
-    style IOError fill:#c62828,color:#fff
-    style Utf8Error fill:#c62828,color:#fff
-    style Return fill:#f57c00,color:#fff
+    Q1{"Can the error be recovered?"}
+    Q1 -->|No| Panic["panic! or unwrap()
+    Program crashes intentionally
+    Use for bugs, not user errors"]
+    Q1 -->|Yes| Q2{"Library or Binary?"}
+    Q2 -->|Library| PropErr["Return Result<T, E>
+    Let caller decide
+    Use ? operator to propagate"]
+    Q2 -->|Binary| Q3{"Multiple error types?"}
+    Q3 -->|No| SimpleResult["Result<T, SpecificError>"]
+    Q3 -->|Yes| BoxDyn["Result<T, Box<dyn Error>>
+    or thiserror / anyhow crate"]
+
+    classDef panic fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    classDef ok fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Panic panic
+    class PropErr,SimpleResult,BoxDyn ok
 ```
+
+### Diagram 2: Custom Error Type with thiserror
+
+```mermaid
+---
+config:
+  theme: forest
+---
+classDiagram
+    class AppError {
+        <<enum>>
+        +IoError(io_Error)
+        +ParseError(ParseIntError)
+        +NotFound(String)
+        +Unauthorized
+    }
+    class StdError {
+        <<trait std error Error>>
+        +source() Option
+    }
+    class Display {
+        <<trait std fmt Display>>
+        +fmt() String
+    }
+
+    StdError <|.. AppError : implements
+    Display <|.. AppError : implements
+```
+
 
 ---
 

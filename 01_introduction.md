@@ -57,26 +57,115 @@ When you run `cargo build` or `rustc`, the following happens internally:
 
 ## Visual Explanation
 
-To understand why Rust's build process is so powerful, let's look at how code moves from text in your editor to an executable binary that your CPU can run. Unlike Python (which executes line-by-line via an interpreter), Rust compiles everything down to bare metal ahead of time.
-
-### Mermaid Diagram: The Compilation Journey
+### Diagram 1: The Full Rust Compilation Pipeline
 
 ```mermaid
-journey
-    title The Rust Compilation Pipeline
-    section Developer
-      Writes Source Code (.rs): 5: Developer
-      Runs `cargo build`: 5: Developer
-    section Frontend (rustc)
-      Lexing & Parsing (AST): 4: Compiler
-      Borrow Checking & Safety Analysis: 2: Compiler
-      MIR Optimization: 4: Compiler
-    section Backend (LLVM)
-      Generates Assembly: 3: LLVM
-      Linking to OS Libraries: 4: Linker
-    section Execution
-      Produces Executable Binary (.exe): 5: OS
+---
+config:
+  look: classic
+  theme: forest
+  layout: elk
+---
+flowchart LR
+    subgraph Dev["Developer"]
+        SRC["Source Code (.rs)"]
+    end
+
+    subgraph Frontend["rustc Frontend"]
+        LEX["Lexing & Parsing → AST"]
+        HIR["Lowering → HIR"]
+        BORROW["Borrow Checking\n& Type Inference"]
+    end
+
+    subgraph Middle["MIR Layer"]
+        MIR["Mid-level IR (MIR)"]
+        OPT["Optimizations\n(inlining, const folding)"]
+    end
+
+    subgraph Backend["LLVM Backend"]
+        LLVMIR["LLVM IR"]
+        ASM["Architecture-specific\nAssembly"]
+        LINK["Linker\n(link with libc, OS libs)"]
+    end
+
+    subgraph Output["Output"]
+        BIN["Native Binary\n(.exe / ELF / .wasm)"]
+    end
+
+    SRC --> LEX --> HIR --> BORROW
+    BORROW --> MIR --> OPT
+    OPT --> LLVMIR --> ASM --> LINK --> BIN
+
+    classDef dev fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef front fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef mid fill:#E8F8F5,stroke:#117864,stroke-width:2px
+    classDef back fill:#FDEDEC,stroke:#C0392B,stroke-width:2px
+    classDef out fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class SRC dev
+    class LEX,HIR,BORROW front
+    class MIR,OPT mid
+    class LLVMIR,ASM,LINK back
+    class BIN out
 ```
+
+### Diagram 2: Rust vs Python Execution Model
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart LR
+    subgraph Python["Python (Interpreted)"]
+        PS["source.py"] -->|"line-by-line"| PY["Python Interpreter\n(CPython VM)"] -->|"runs"| PCpu["CPU"]
+        PNote["GIL prevents true parallelism\nGarbage Collector pauses execution"]
+        PY -.-> PNote
+    end
+
+    subgraph Rust["Rust (Compiled AOT)"]
+        RS["source.rs"] -->|"cargo build"| RC["rustc + LLVM"] -->|"produces"| BIN2["Native Binary"]
+        BIN2 -->|"runs directly"| RCpu["CPU"]
+        RNote["No interpreter, no VM\nNo GC, no runtime overhead"]
+        BIN2 -.-> RNote
+    end
+
+    classDef py fill:#FFF9C4,stroke:#F9A825,stroke-width:2px
+    classDef rust fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class PS,PY,PCpu,PNote py
+    class RS,RC,BIN2,RCpu,RNote rust
+```
+
+### Diagram 3: The Cargo Ecosystem
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    CARGO["cargo"]
+
+    CARGO --> NEW["cargo new\nCreate new project"]
+    CARGO --> BUILD["cargo build\nCompile project"]
+    CARGO --> RUN["cargo run\nCompile + Execute"]
+    CARGO --> CHECK["cargo check\nFast type/borrow check\n(no binary)"]
+    CARGO --> TEST["cargo test\nRun unit & integration tests"]
+    CARGO --> FMT["cargo fmt\nFormat code"]
+    CARGO --> CLIPPY["cargo clippy\nLint & idiom checks"]
+    CARGO --> DOC["cargo doc\nGenerate HTML docs"]
+    CARGO --> PUBLISH["cargo publish\nUpload to crates.io"]
+
+    REGISTRY["crates.io\n(Package Registry)"]
+    CARGO <-->|"download dependencies\nupload packages"| REGISTRY
+
+    classDef cmd fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef root fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px,font-weight:bold
+    classDef reg fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class CARGO root
+    class NEW,BUILD,RUN,CHECK,TEST,FMT,CLIPPY,DOC,PUBLISH cmd
+    class REGISTRY reg
+```
+
 
 ---
 

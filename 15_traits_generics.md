@@ -30,63 +30,164 @@ By the end of this day, you will understand:
 
 ## Deep Explanation
 
-### Generics (`<T>`)
-Generics allow you to write a function or a struct once, but have it work for multiple data types.
-For example, instead of writing `find_largest_i32(list: &[i32])` and `find_largest_f64(list: &[f64])`, you can write one function: `find_largest<T>(list: &[T])`. The `<T>` stands for "Type" and is a placeholder. 
+### Generics (`<T>`) — Write Once, Run for Any Type
+Generics allow you to write a function or struct once and have it work for multiple data types. Instead of writing separate `find_largest_i32(list: &[i32])` and `find_largest_f64(list: &[f64])` functions, you write one: `find_largest<T: PartialOrd>(list: &[T])`. The `<T>` is a **type parameter** — a placeholder filled in at compile time.
 
-### Traits (Interfaces)
-A Trait tells the Rust compiler about functionality a particular type has and can share with other types. 
-If you know Java or C#, a Trait is very similar to an **Interface**.
-You define a Trait with empty method signatures. Then, you `impl` that Trait for your specific Structs.
+Generics eliminate code duplication while maintaining **full type safety** — you get the flexibility of a scripting language with the safety and speed of a systems language.
 
-### Trait Bounds
-If you write a generic function `fn print_item<T>(item: T)`, the compiler will complain if you try to `println!("{}", item)`. Why? Because the compiler doesn't know what `T` is! What if `T` is a custom struct that doesn't know how to format itself as a string?
-To fix this, we use **Trait Bounds**: `fn print_item<T: Display>(item: T)`. This tells the compiler: "This function accepts ANY type `T`, as long as `T` implements the `Display` trait."
+### Traits — Contracts for Behavior
+A Trait is a collection of method signatures that a type must implement to satisfy a contract. If you know Java or C#, a Trait is similar to an **Interface** (but more powerful).
 
----
+Key differences from OOP interfaces:
+- **Blanket implementations**: You can implement a trait for any type matching a condition.
+- **Default methods**: Traits can provide default implementations.
+- **Orphan rule**: You can only implement a trait for a type if *either* the trait or the type is defined in your crate.
 
-## Internal Working: Monomorphization
+### Trait Bounds — Constraining Generics
+If you write `fn print<T>(item: T)`, the compiler rejects `println!("{}", item)`. Why? Because not all types know how to format themselves as a string. Trait Bounds add constraints:
 
-In some languages (like Java), Generics are "erased" at runtime (Type Erasure), adding a tiny bit of overhead. 
-In Rust, Generics have **Zero Cost**. How? Through a process called **Monomorphization**.
+```rust
+fn print<T: Display>(item: T) { println!("{}", item); }
+```
 
-When you write a Generic function `<T>`, and you call it once with an `i32` and once with an `f64`, the Rust compiler literally copies and pastes your code during compilation, creating two completely separate, concrete functions (`find_largest_i32` and `find_largest_f64`). 
-At runtime, there are no Generics. It runs exactly as fast as if you had manually typed out both functions.
+This says: "accept ANY type `T`, as long as it implements the `Display` trait." You can stack multiple bounds with `+`:
+
+```rust
+fn print_debug<T: Display + Debug>(item: T) { ... }
+```
+
+### Static vs Dynamic Dispatch
+Rust offers two ways to call trait methods:
+
+| Approach | Syntax | Mechanism | Performance |
+|:---|:---|:---|:---|
+| **Static Dispatch** | `fn f<T: Trait>(x: T)` | Monomorphized at compile time | Zero cost (inlined) |
+| **Dynamic Dispatch** | `fn f(x: &dyn Trait)` | Virtual function table (vtable) at runtime | Small overhead per call |
 
 ---
 
 ## Visual Explanation
 
-Let's visualize how Traits create a contract between unrelated Structs, allowing a single Generic function to operate on both safely.
-
-### Mermaid Diagram: Trait Implementation and Bounds
+### Diagram 1: Trait Contract — UML Class Diagram
 
 ```mermaid
+---
+config:
+  theme: neutral
+---
 classDiagram
+    class Drawable {
+        <<trait>>
+        +draw()
+        +bounding_box() Rect
+    }
     class Summary {
-        <<Trait>>
+        <<trait>>
         +summarize() String
+        +author() String
     }
-    
+
+    class Circle {
+        +radius: f64
+        +center: Point
+    }
+    class Rectangle {
+        +width: f64
+        +height: f64
+    }
     class NewsArticle {
-        +String headline
-        +String author
+        +headline: String
+        +author: String
+        +content: String
     }
-    
     class Tweet {
-        +String username
-        +String content
+        +username: String
+        +content: String
     }
-    
-    Summary <|.. NewsArticle : Implements
-    Summary <|.. Tweet : Implements
-    
-    class notify {
-        <<Generic Function>>
-        +notify~T: Summary~(item: T)
+
+    Drawable <|.. Circle : implements
+    Drawable <|.. Rectangle : implements
+    Summary <|.. NewsArticle : implements
+    Summary <|.. Tweet : implements
+
+    class notify_fn ["notify<T: Summary>"] {
+        <<generic function>>
+        +notify(item: T)
     }
-    
-    notify ..> Summary : Requires parameter to<br>implement Summary
+
+    notify_fn ..> Summary : requires T to implement
+```
+
+### Diagram 2: Monomorphization — Generics at Zero Cost
+
+```mermaid
+---
+config:
+  theme: forest
+  layout: elk
+---
+flowchart LR
+    subgraph Source["Source Code (Generic)"]
+        G["fn largest<T: PartialOrd>(list: &[T]) -> T"]
+    end
+
+    subgraph Compiler["Rust Compiler (Monomorphization)"]
+        C1["fn largest_i32(list: &[i32]) -> i32"]
+        C2["fn largest_f64(list: &[f64]) -> f64"]
+    end
+
+    subgraph Binary["Compiled Binary"]
+        B1["Machine code for i32 version"]
+        B2["Machine code for f64 version"]
+    end
+
+    G -->|"called with [i32]"| C1
+    G -->|"called with [f64]"| C2
+    C1 --> B1
+    C2 --> B2
+
+    Note["No runtime type checks.
+    Zero overhead.
+    Same speed as hand-written code."]
+    B1 & B2 -.-> Note
+
+    classDef src fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef comp fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef bin fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class G src
+    class C1,C2 comp
+    class B1,B2 bin
+```
+
+### Diagram 3: Static vs Dynamic Dispatch — The Trade-off
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    subgraph Static["Static Dispatch (Generics)"]
+        SF["fn draw<T: Drawable>(shape: T)"]
+        SC["Compiler creates separate draw_circle()
+        and draw_rectangle() at compile time"]
+        SP["✅ Fully inlined — zero overhead"]
+        SF --> SC --> SP
+    end
+
+    subgraph Dynamic["Dynamic Dispatch (Trait Objects)"]
+        DF["fn draw(shape: &dyn Drawable)"]
+        DC["Runtime vtable lookup:
+        shape.vtable.draw(shape.data)"]
+        DP["⚡ Small overhead — enables
+        heterogeneous collections Vec<Box<dyn Drawable>>"]
+        DF --> DC --> DP
+    end
+
+    classDef static_c fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef dynamic_c fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class SF,SC,SP static_c
+    class DF,DC,DP dynamic_c
 ```
 
 ---

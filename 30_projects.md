@@ -29,6 +29,104 @@ Today, we will build 5 complete projects. They progressively increase in difficu
 
 ---
 
+## Visual Explanation
+
+### Diagram 1: 30 Days of Rust -- Complete Learning Journey
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart TD
+    subgraph Foundation["Days 1-10: Foundation"]
+        D1["D1 Intro and Cargo"]
+        D2["D2 Variables"]
+        D3["D3 Operators"]
+        D4["D4 Strings"]
+        D5["D5 Vectors"]
+        D6["D6 Tuples and Arrays"]
+        D7["D7 HashMaps"]
+        D8["D8 Conditionals"]
+        D9["D9 Loops"]
+        D10["D10 Functions"]
+    end
+
+    subgraph Memory["Days 11-16: Memory Model"]
+        D11["D11 Ownership (core)"]
+        D12["D12 Structs"]
+        D13["D13 Enums"]
+        D14["D14 Option and Result"]
+        D15["D15 Traits and Generics"]
+        D16["D16 Lifetimes (core)"]
+    end
+
+    subgraph Advanced["Days 17-22: Advanced Rust"]
+        D17["D17 Closures and Iterators"]
+        D18["D18 Error Handling"]
+        D19["D19 File I/O"]
+        D20["D20 Modules and Crates"]
+        D21["D21 Smart Pointers (core)"]
+        D22["D22 Concurrency (core)"]
+    end
+
+    subgraph Expert["Days 23-30: Expert and Real World"]
+        D23["D23 Testing"]
+        D24["D24 Macros"]
+        D25["D25 CLI App"]
+        D26["D26 Async Rust (core)"]
+        D27["D27 Web Servers"]
+        D28["D28 Databases"]
+        D29["D29 Publishing"]
+        D30["D30 Capstone Projects"]
+    end
+
+    Foundation --> Memory --> Advanced --> Expert
+
+    classDef found fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef mem fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef adv fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef exp fill:#F5EEF8,stroke:#7D3C98,stroke-width:2px
+    class D1,D2,D3,D4,D5,D6,D7,D8,D9,D10 found
+    class D11,D12,D13,D14,D15,D16 mem
+    class D17,D18,D19,D20,D21,D22 adv
+    class D23,D24,D25,D26,D27,D28,D29,D30 exp
+```
+
+### Diagram 2: Capstone Project Architecture Overview
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart LR
+    subgraph Beginner["Beginner Projects (Days 1-16 skills)"]
+        P1["Project 1: Guessing Game
+        rand, loops, match, CLI"]
+        P2["Project 2: Todo List
+        File I/O, Structs, enums"]
+        P3["Project 3: Calculator
+        Enums, pattern matching"]
+    end
+
+    subgraph Advanced2["Advanced Projects (Days 17-30 skills)"]
+        P4["Project 4: Weather Fetcher
+        async/await, reqwest, serde"]
+        P5["Project 5: URL Shortener
+        axum, Arc Mutex, HTTP API"]
+    end
+
+    Beginner --> Advanced2
+
+    classDef beg fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef adv fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class P1,P2,P3 beg
+    class P4,P5 adv
+```
+
+---
+
 ## Project 1: Number Guessing Game
 
 **Goal:** Generate a random number. Ask the user to guess it. Tell them if they are too high, too low, or correct. Use an infinite loop until they guess correctly.

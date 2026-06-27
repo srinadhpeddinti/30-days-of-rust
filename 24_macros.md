@@ -64,26 +64,67 @@ Only *after* this replacement does the compiler move on to type checking and bor
 
 ## Visual Explanation
 
-Let's visualize the compilation pipeline to understand exactly when Macros run.
-
-### Mermaid Diagram: The Macro Expansion Phase
+### Diagram 1: Macro Types in Rust
 
 ```mermaid
+---
+config:
+  theme: neutral
+---
 flowchart TD
-    Source[Source Code: vec![1, 2]] --> AST[Abstract Syntax Tree]
-    
-    subgraph "Macro Expansion Phase (Metaprogramming)"
-        AST --> Detect{Find '!'}
-        Detect -->|Found vec!| Expand[Expand into push() calls]
-        Expand --> NewAST[Modified AST]
-    end
-    
-    NewAST --> TypeCheck[Type Checking]
-    TypeCheck --> BorrowCheck[Borrow Checking]
-    BorrowCheck --> LLVM[Machine Code Generation]
-    
-    style Expand fill:#f57c00,stroke:#fff,color:#fff
+    Macros["Rust Macros"]
+
+    Macros --> Declarative["Declarative Macros
+    macro_rules! name
+    Pattern matching on syntax
+    e.g. println! vec! format!"]
+
+    Macros --> Procedural["Procedural Macros"]
+
+    Procedural --> Derive["derive(Debug Clone)
+    Auto-implement traits"]
+    Procedural --> Attribute["attribute proc macro
+    Transform items
+    e.g. tokio::main"]
+    Procedural --> FnLike["function_like!()
+    Arbitrary token stream
+    e.g. sqlx::query!()"]
+
+    classDef decl fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef proc fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Declarative decl
+    class Derive,Attribute,FnLike proc
 ```
+
+### Diagram 2: Macro Expansion -- vec! Under the Hood
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+    Source["vec![1, 2, 3]
+    source code token stream"]
+    Expand["After macro expansion
+    let mut v = Vec::new();
+    v.push(1);
+    v.push(2);
+    v.push(3);
+    v"]
+    Compile["Normal Rust code
+    compiled by rustc normally"]
+
+    Source -->|"rustc expands macro before type-check"| Expand -->|"compile"| Compile
+
+    classDef src fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef exp fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef comp fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Source src
+    class Expand exp
+    class Compile comp
+```
+
 
 ---
 

@@ -60,28 +60,73 @@ However, Rust iterators are **Zero-Cost Abstractions**. During compilation, LLVM
 
 ## Visual Explanation
 
-Let's visualize the difference between Adapters (lazy) and Consumers (eager) in an Iterator chain.
-
-### Mermaid Diagram: The Iterator Pipeline
+### Diagram 1: Closure Capture Modes
 
 ```mermaid
-flowchart LR
-    Source[(vec![1, 2, 3, 4])] --> Iter[v.iter()]
-    
-    subgraph "Lazy Adapters (Nothing happens yet)"
-        Iter --> Filter["filter(|x| x % 2 == 0)"]
-        Filter --> Map["map(|x| x * 10)"]
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Closure["Closure defined in scope"]
+
+    subgraph FnOnce["FnOnce -- consume captured vars"]
+        FOC["move || drop(s)
+        Takes ownership
+        Can only be called ONCE"]
     end
-    
-    subgraph "Consumer (Triggers Execution)"
-        Map --> Collect[".collect::<Vec<i32>>()"]
+    subgraph FnMut["FnMut -- mutate captured vars"]
+        FMC["|| { count += 1; }
+        Mutably borrows
+        Can be called multiple times"]
     end
-    
-    Collect --> Result[(vec![20, 40])]
-    
-    style Source fill:#455a64,color:#fff
-    style Result fill:#2e7d32,color:#fff
+    subgraph Fn["Fn -- immutable borrow"]
+        FNC["|| println!(x)
+        Immutably borrows
+        Most flexible context"]
+    end
+
+    Closure --> FnOnce & FnMut & Fn
+
+    classDef once fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    classDef mut fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef fn fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class FOC,FnOnce once
+    class FMC,FnMut mut
+    class FNC,Fn fn
 ```
+
+### Diagram 2: Iterator Adapter Chain -- Lazy Evaluation
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+    V["vec! 1 2 3 4 5 6"]
+    F[".filter(|x| x % 2 == 0)
+    lazy -- yields 2, 4, 6"]
+    M[".map(|x| x * x)
+    lazy -- yields 4, 16, 36"]
+    C[".collect::<Vec<i32>>()
+    CONSUMES iterator
+    produces [4, 16, 36]"]
+
+    V --> F --> M --> C
+
+    Note["Adapters are LAZY -- no computation
+    until a consumer is called"]
+    C -.-> Note
+
+    classDef source fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef adapter fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef consumer fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class V source
+    class F,M adapter
+    class C consumer
+```
+
 
 ---
 

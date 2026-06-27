@@ -56,42 +56,65 @@ To get `array[2]`, the computer takes the memory address of the start of the arr
 
 ## Visual Explanation
 
-Let's visualize how Arrays and Tuples are packed tightly into Stack memory, compared to a Vector.
-
-### Mermaid Diagram: Stack Allocation of Arrays and Tuples
+### Diagram 1: Tuple vs Array Memory Layout
 
 ```mermaid
-block-beta
-  columns 1
-  
-  block:Stack
-    title("Stack Memory (Fast, Fixed Size)")
-    
-    block:Tuple
-      title("Tuple: (i32, f64, u8)")
-      T1["4 Bytes (i32)"] T2["8 Bytes (f64)"] T3["1 Byte (u8)"]
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph Tuple["Tuple (3, 'A', true)"]
+        T0["i32 = 3  (4 bytes)"]
+        T1["char = 'A'  (4 bytes)"]
+        T2["bool = true  (1 byte)"]
     end
-    
-    block:Array
-      title("Array: [i32; 4]")
-      A1["4 Bytes"] A2["4 Bytes"] A3["4 Bytes"] A4["4 Bytes"]
+
+    subgraph Array["Array [i32; 5]"]
+        A0["[0] = 1"]
+        A1["[1] = 2"]
+        A2["[2] = 3"]
+        A3["[3] = 4"]
+        A4["[4] = 5"]
     end
-    
-    block:Vector
-      title("Vector: Vec<i32>")
-      V1["Pointer (8 Bytes)"] V2["Length (8 Bytes)"] V3["Capacity (8 Bytes)"]
-    end
-  end
-  
-  block:Heap
-    title("Heap Memory (Slow, Dynamic Size)")
-    H1["4 Bytes"] H2["4 Bytes"] H3["4 Bytes (Elements)"]
-  end
-  
-  V1 -- "Points to" --> H1
+
+    NoteT["Heterogeneous types
+    Accessed: t.0, t.1, t.2"]
+    NoteA["Homogeneous, fixed size
+    Accessed: a[0], a[1]"]
+
+    Tuple -.-> NoteT
+    Array -.-> NoteA
+
+    classDef tuple fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef arr fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class T0,T1,T2 tuple
+    class A0,A1,A2,A3,A4 arr
 ```
 
-*Note: The Array holds its data directly on the Stack. The Vector holds a pointer on the Stack, but its data is on the Heap.*
+### Diagram 2: Array vs Vec Decision
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Q["Do you know the exact size at compile time?"]
+    Q -->|Yes| Fixed["Array: [T; N]
+    Stack-allocated
+    Zero overhead
+    e.g. [u8; 32] for SHA-256"]
+    Q -->|No| Dynamic["Vec<T>
+    Heap-allocated
+    Growable at runtime"]
+
+    classDef yes fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef no fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class Fixed yes
+    class Dynamic no
+```
+
 
 ---
 

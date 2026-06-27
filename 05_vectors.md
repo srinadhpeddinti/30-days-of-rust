@@ -59,32 +59,62 @@ When a vector reallocates, Rust typically doubles its capacity. This ensures tha
 
 ## Visual Explanation
 
-Let's visualize the difference between the Stack metadata of a Vector and its actual data on the Heap, and what happens during a Reallocation.
-
-### Mermaid Diagram: Memory Reallocation
+### Diagram 1: Vector Memory Layout and Growth
 
 ```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph Stack["Stack Frame"]
+        V["Vec<i32>
+        ptr to Heap
+        len = 3
+        cap = 4"]
+    end
+
+    subgraph Heap["Heap Memory (4 slots allocated)"]
+        H0["[0] = 10"]
+        H1["[1] = 20"]
+        H2["[2] = 30"]
+        H3["[3] = _ (unused cap)"]
+    end
+
+    V -->|ptr| H0
+
+    classDef stack fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef heap fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class V stack
+    class H0,H1,H2,H3 heap
+```
+
+### Diagram 2: Vec Reallocation Sequence
+
+```mermaid
+---
+config:
+  theme: neutral
+---
 sequenceDiagram
     participant Code as Rust Code
-    participant Stack as Stack (Metadata)
-    participant Heap1 as Old Heap Space (Cap: 2)
-    participant Heap2 as New Heap Space (Cap: 4)
+    participant Stack as Stack Metadata
+    participant OldHeap as Old Heap (cap=2)
+    participant NewHeap as New Heap (cap=4)
 
-    Code->>Stack: let mut v = vec![1, 2];
-    Stack->>Heap1: Allocates Space for 2 items
-    Note over Heap1: [ 1 | 2 ]
+    Code->>Stack: let mut v = vec![1, 2]
+    Stack->>OldHeap: Allocate 2 slots
+    Note over OldHeap: [1 | 2]
 
-    Code->>Stack: v.push(3);
-    Note right of Stack: Length (3) > Capacity (2)! Reallocation needed!
-    
-    Stack->>Heap2: Request larger space (Cap: 4)
-    Heap1-->>Heap2: Copy [ 1 | 2 ] to new space
-    Stack->>Heap2: Insert [ 3 ]
-    Note over Heap2: [ 1 | 2 | 3 | _ ]
-    
-    Stack--xHeap1: Free old memory (Drop)
-    Note left of Stack: Pointer updated to Heap2.<br>Len: 3, Cap: 4.
+    Code->>Stack: v.push(3)
+    Note over Stack: len(3) > cap(2) — realloc!
+    Stack->>NewHeap: Allocate new 4-slot block
+    OldHeap-->>NewHeap: Copy [1, 2]
+    Note over OldHeap: Freed by allocator
+    NewHeap->>Stack: Update ptr, len=3, cap=4
+    Note over NewHeap: [1 | 2 | 3 | _]
 ```
+
 
 ---
 

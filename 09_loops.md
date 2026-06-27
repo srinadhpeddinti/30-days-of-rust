@@ -56,27 +56,61 @@ In Rust, `loop` is an expression. When you write `break 5;`, the loop terminates
 
 ## Visual Explanation
 
-Let's visualize how Loop Labels allow you to control nested loops. Without labels, `break` only exits the innermost loop. With labels, you can break out of multiple levels instantly.
-
-### Mermaid Diagram: Loop Labels and Breaking
+### Diagram 1: Loop Types and Control Flow
 
 ```mermaid
-stateDiagram-v2
-    state "'outer: loop" as Outer {
-        state "'inner: loop" as Inner {
-            [*] --> Condition
-            Condition --> BreakOuter: user_input == "quit"
-            Condition --> BreakInner: count == 5
-            Condition --> ContinueInner: otherwise
-            
-            note right of BreakOuter: break 'outer;
-            note left of BreakInner: break; (defaults to 'inner)
-        }
-    }
-    
-    BreakInner --> Outer: Loop continues
-    BreakOuter --> [*]: Exits completely
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Start(["Need to repeat?"])
+
+    Start -->|"known N times"| ForIn["for i in 0..N
+    Zero-overhead iterator-based"]
+    Start -->|"while condition"| While["while condition
+    Check before each iteration"]
+    Start -->|"until explicit break"| Loop["loop
+    Infinite -- must break manually
+    Can return a value!"]
+
+    ForIn & While & Loop --> Break{"break?"}
+    Break -->|Yes| Exit(["Exit loop"])
+    Break -->|No| Continue["continue
+    skip to next iteration"]
+    Continue --> ForIn
+
+    classDef ltype fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef ctrl fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class ForIn,While,Loop ltype
+    class Break,Continue ctrl
 ```
+
+### Diagram 2: Nested Loops with Labels
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart TD
+    Outer["'outer: loop"]
+    Inner["inner loop"]
+    Check{"condition?"}
+    BreakInner["break -- exits inner only"]
+    BreakOuter["break 'outer -- exits BOTH"]
+
+    Outer --> Inner --> Check
+    Check -->|No| Inner
+    Check -->|"outer exit"| BreakOuter
+    Check -->|"inner exit"| BreakInner --> Outer
+
+    classDef loop fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef brk fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class Outer,Inner loop
+    class BreakInner,BreakOuter brk
+```
+
 
 ---
 

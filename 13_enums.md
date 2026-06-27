@@ -59,29 +59,68 @@ When you use a `match` statement, the compiler generates Assembly code that chec
 
 ## Visual Explanation
 
-Let's visualize how `match` extracts data out of an Enum variant, and how the compiler forces exhaustiveness.
-
-### Mermaid Diagram: Enum Matching Flow
+### Diagram 1: Enum Memory Layout (Tagged Union)
 
 ```mermaid
-flowchart TD
-    Start[let msg = Message::Write('Hello')] --> MatchBlock{match msg}
-    
-    MatchBlock -->|Tag == 0| QuitBranch[Message::Quit]
-    MatchBlock -->|Tag == 1| MoveBranch["Message::Move { x, y }"]
-    MatchBlock -->|Tag == 2| WriteBranch["Message::Write(text)"]
-    MatchBlock -->|Tag == 3| ColorBranch["Message::ChangeColor(r, g, b)"]
-    
-    QuitBranch --> Code1[Exit program]
-    MoveBranch --> Code2[Move player to x, y]
-    WriteBranch --> Code3[Extract 'text' ('Hello')<br>Print it!]
-    ColorBranch --> Code4[Change UI color]
-    
-    Note[If you forget to write a branch for ChangeColor,<br>the Rust Compiler stops compilation immediately.]
-    ColorBranch -.-> Note
-    
-    style WriteBranch fill:#2e7d32,stroke:#fff,color:#fff
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph Memory["Enum in Memory"]
+        Tag["Tag (discriminant)
+        Identifies which variant"]
+        Data["Data union
+        Size = largest variant
+        with alignment padding"]
+    end
+
+    subgraph Variants["Message Enum Variants"]
+        Q["Quit -- tag=0, no data"]
+        M["Move x y -- tag=1, 8 bytes"]
+        W["Write(String) -- tag=2, 24 bytes"]
+        C["ChangeColor(u8,u8,u8) -- tag=3"]
+    end
+
+    Memory -.- Q & M & W & C
+
+    Note["All variants share the SAME memory slot
+    Size = Tag + size of largest variant"]
+    Memory -.-> Note
+
+    classDef var fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef mem fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class Q,M,W,C var
+    class Tag,Data mem
 ```
+
+### Diagram 2: Pattern Matching Exhaustiveness
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Match["match message"]
+    Q2["Quit -> quit_game()"]
+    M2["Move x y -> move_player(x,y)"]
+    W2["Write(text) -> print(text)"]
+    C2["ChangeColor(r,g,b) -> set_color()"]
+    Other["_ -> default fallback"]
+
+    Match --> Q2 & M2 & W2 & C2 & Other
+
+    Compiler["Compiler ensures ALL variants covered
+    Missing arm = compile error!"]
+    Match -.-> Compiler
+
+    classDef arm fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef comp fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class Q2,M2,W2,C2,Other arm
+    class Compiler comp
+```
+
 
 ---
 

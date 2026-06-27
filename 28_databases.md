@@ -54,29 +54,62 @@ It is a Procedural Macro! When `rustc` hits the macro, it reads an environment v
 
 ## Visual Explanation
 
-Let's visualize how `axum` and `sqlx` work together. We pass the `PgPool` via Application State, allowing thousands of concurrent requests to share a limited number of database connections.
-
-### Mermaid Diagram: Axum + SQLx Architecture
+### Diagram 1: sqlx Query Lifecycle
 
 ```mermaid
-flowchart TD
-    subgraph Axum Server
-        Main[main.rs] -->|1. Creates| Pool[(PgPool: 10 Connections)]
-        Main -->|2. Attaches to| Router{Axum Router}
-        
-        Router -->|3. Route /users| Handler[async fn get_users]
-        
-        Handler -->|4. Extracts State| PoolRef[Borrow Pool Connection]
-        PoolRef -->|5. query!.fetch_all()| DB
-    end
-    
-    subgraph Database
-        DB[(PostgreSQL)]
-    end
-    
-    style Pool fill:#f57c00,stroke:#fff,color:#fff
-    style DB fill:#1565c0,stroke:#fff,color:#fff
+---
+config:
+  theme: neutral
+---
+sequenceDiagram
+    participant App as Rust App
+    participant Pool as PgPool
+    participant DB as PostgreSQL
+
+    App->>Pool: PgPool::connect(DATABASE_URL).await
+    Pool->>DB: Establish connection pool
+
+    App->>Pool: sqlx::query_as!(User, SELECT ...)
+    Note over App: Compile-time SQL verification!
+    Pool->>DB: Execute SQL query
+    DB-->>Pool: Row data
+    Pool-->>App: Vec<User> deserialized
+
+    App->>Pool: sqlx::query!(INSERT INTO ...)
+    Pool->>DB: BEGIN transaction
+    DB-->>Pool: COMMIT
+    Pool-->>App: PgQueryResult
 ```
+
+### Diagram 2: ORM Choices Comparison
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph SQLX["sqlx"]
+        S1["Type-safe queries"]
+        S2["Compile-time SQL check"]
+        S3["Async-native"]
+        S4["Raw SQL control"]
+    end
+    subgraph Diesel["Diesel"]
+        D1["Typed query DSL"]
+        D2["Migration tooling"]
+        D3["No runtime SQL errors"]
+    end
+    subgraph SeaORM["SeaORM"]
+        O1["Full async ORM"]
+        O2["Entity-based API"]
+        O3["Multi-database support"]
+    end
+
+    classDef ok fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class S1,S2,S3,S4,D1,D2,D3,O1,O2,O3 ok
+```
+
 
 ---
 

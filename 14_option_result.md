@@ -68,29 +68,65 @@ When placed after a function that returns a `Result` or `Option` (e.g., `File::o
 
 ## Visual Explanation
 
-Let's visualize how the `?` operator drastically simplifies Error Propagation compared to manual `match` statements.
-
-### Mermaid Diagram: Error Propagation with `?`
+### Diagram 1: Option<T> -- Replacing Null Pointers
 
 ```mermaid
-stateDiagram-v2
-    state "read_file() -> Result<String, Error>" as ReadFile {
-        state "File::open()?" as Open
-        state "file.read_to_string()?" as Read
-        
-        [*] --> Open
-        
-        Open --> Read: Ok(file)
-        Open --> ReturnErr: Err(e)
-        
-        Read --> ReturnOk: Ok(string)
-        Read --> ReturnErr: Err(e)
-        
-        state ReturnErr {
-            note right of ReturnErr: Returns early from<br>read_file() entirely!
-        }
-    }
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph CPP["C++ Null Pointer"]
+        NULL["int* p = nullptr
+        *p = 5
+        SEGFAULT at runtime -- undefined behavior"]
+    end
+
+    subgraph Rust["Rust Option<T>"]
+        OPT["Option<&i32>"]
+        SOME["Some(&i32) -- value exists"]
+        NONE["None -- no value (safe!)"]
+        OPT --> SOME & NONE
+        Force["Must pattern match
+        Compiler-enforced safety"]
+        SOME & NONE --> Force
+    end
+
+    classDef danger fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    classDef safe fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class NULL danger
+    class OPT,SOME,NONE,Force safe
 ```
+
+### Diagram 2: The ? Operator -- Error Propagation
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Caller["fn read_file() -> Result<String, io::Error>"]
+
+    F["File::open('hello.txt')?"]
+    R["file.read_to_string(&mut s)?"]
+    Return["Ok(s)"]
+
+    EarlyErr["Err(e) returned immediately to caller
+    (equivalent to return Err(e))"]
+
+    Caller --> F
+    F -->|"Ok(file)"| R
+    F -->|"Err(e)"| EarlyErr
+    R -->|"Ok(())"| Return
+    R -->|"Err(e)"| EarlyErr
+
+    classDef ok fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef err fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class F,R,Return ok
+    class EarlyErr err
+```
+
 
 ---
 

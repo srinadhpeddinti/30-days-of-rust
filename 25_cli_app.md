@@ -57,29 +57,69 @@ If `minigrep` fails to read a file, we shouldn't just `panic!` (which prints an 
 
 ## Visual Explanation
 
-Let's visualize the architecture of a standard Rust CLI application.
-
-### Mermaid Diagram: CLI App Architecture
+### Diagram 1: CLI App Architecture
 
 ```mermaid
-flowchart TD
-    Terminal["User types:<br>cargo run -- search poem.txt"] --> Main
-    
-    subgraph "src/main.rs"
-        Main[main()] --> Config[Parse Config via 'clap']
-        Config -->|Error| Exit[eprintln! and exit(1)]
-        Config -->|Success| Run[Call minigrep::run()]
+---
+config:
+  theme: forest
+  layout: elk
+---
+flowchart LR
+    subgraph CLI["CLI App"]
+        Main["fn main()"]
+        Parse["clap: parse args
+        --query --file --case"]
+        Config["Config struct
+        query: String
+        file_path: String"]
+        Logic["lib.rs: run(config)
+        Open file
+        Search lines
+        Print matches"]
+        Output["Stdout matches
+        or Stderr errors"]
     end
-    
-    subgraph "src/lib.rs"
-        Run --> Read[fs::read_to_string()]
-        Read --> Search[search() logic]
-        Search --> Return[Return Result<(), Error>]
-    end
-    
-    Return --> Main
-    Return -.-> Tests[Unit Tests check search()]
+
+    Main --> Parse --> Config --> Logic --> Output
+
+    classDef main fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef step fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef out fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Main main
+    class Parse,Config,Logic step
+    class Output out
 ```
+
+### Diagram 2: main.rs vs lib.rs Separation
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    subgraph MainRS["main.rs (thin glue)"]
+        M1["Parse CLI args"]
+        M2["Build Config struct"]
+        M3["Call lib::run(config)"]
+        M4["Handle top-level errors"]
+    end
+    subgraph LibRS["lib.rs (all logic -- testable!)"]
+        L1["pub fn run(config: Config)"]
+        L2["fn search(query, contents)"]
+        L3["fn search_case_insensitive()"]
+    end
+
+    M3 -->|"calls"| L1
+    L1 --> L2 & L3
+
+    classDef main fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef lib fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    class M1,M2,M3,M4 main
+    class L1,L2,L3 lib
+```
+
 
 ---
 

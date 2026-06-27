@@ -56,35 +56,59 @@ Instead, we wrap the State in `Arc<Mutex<HashMap>>` (or `Arc<RwLock<HashMap>>`).
 
 ## Visual Explanation
 
-Let's visualize how `axum` uses Extractors to pull data out of the raw HTTP Request byte stream and pass it to your Handler, and how it shares State.
-
-### Mermaid Diagram: Axum Request Pipeline
+### Diagram 1: Axum Request Lifecycle
 
 ```mermaid
-flowchart TD
-    Client((Client)) -->|POST /users JSON| Router
-    
-    subgraph Axum Server
-        Router{Router} -->|Matches Route| Extractor
-        
-        subgraph Extractors
-            Extractor[Json<UserCreate>] -->|Uses Serde| Parse{Valid JSON?}
-        end
-        
-        subgraph Handlers
-            Parse -->|Yes| Handler[async fn create_user()]
-            
-            State[(Arc<Mutex<State>>)] -.->|Shared across requests| Handler
-        end
-        
-        Parse -->|No| Err[Return 400 Bad Request]
-    end
-    
-    Handler -->|Returns (201, JSON)| Client
-    Err --> Client
-    
-    style State fill:#f57c00,stroke:#fff,color:#fff
+---
+config:
+  theme: neutral
+---
+sequenceDiagram
+    participant Client as HTTP Client
+    participant Axum as Axum Router
+    participant MW as Middleware (Tower)
+    participant Handler as Handler fn
+    participant DB as Database (sqlx)
+
+    Client->>Axum: HTTP GET /users/42
+    Axum->>MW: Run middleware stack
+    MW->>MW: Auth, logging, CORS
+    MW->>Handler: async fn get_user(Path(id))
+    Handler->>DB: sqlx::query! SELECT WHERE id=42
+    DB-->>Handler: Ok(User { id: 42 })
+    Handler-->>Axum: Json(user) response
+    Axum-->>Client: 200 OK JSON body
 ```
+
+### Diagram 2: Axum Router Architecture
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart TD
+    Router["Router::new()"]
+
+    Router --> R1["/ GET -> index_handler"]
+    Router --> R2["/users GET -> list_users
+    POST -> create_user"]
+    Router --> R3["/users/:id
+    GET -> get_user
+    PUT -> update_user
+    DELETE -> delete_user"]
+
+    Router --> State["with_state(AppState)
+    Shared DB pool and config"]
+    Router --> Layer["layer(middleware)
+    Tower middleware stack"]
+
+    classDef route fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef mid fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class R1,R2,R3 route
+    class State,Layer mid
+```
+
 
 ---
 

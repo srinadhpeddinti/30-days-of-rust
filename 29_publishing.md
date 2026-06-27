@@ -57,30 +57,63 @@ When users add your crate to their `Cargo.toml` as `"1.2.4"`, Cargo assumes it i
 
 ## Visual Explanation
 
-Let's visualize the workflow from writing code to sharing it globally.
-
-### Mermaid Diagram: The Cargo Publishing Pipeline
+### Diagram 1: Crate Publication Workflow
 
 ```mermaid
+---
+config:
+  theme: forest
+  layout: elk
+---
 flowchart LR
-    Dev[Developer writes Code + '///' Comments]
-    
-    subgraph Cargo Commands
-        Doc[cargo doc --open]
-        Test[cargo test]
-        Publish[cargo publish]
-    end
-    
-    Dev -->|Views HTML Site| Doc
-    Dev -->|Verifies Doc Tests| Test
-    
-    Test -->|Tests Pass| Publish
-    
-    Publish -->|Uploads Package| CratesIO[(crates.io)]
-    Publish -->|Triggers Build| DocsRS[(docs.rs)]
-    
-    CratesIO -.-> World[Other Developers use 'cargo add']
+    Dev["Write and Test Code"]
+    Docs["cargo doc --open
+    Review documentation"]
+    Fmt["cargo fmt
+    cargo clippy"]
+    Version["Bump version in
+    Cargo.toml (SemVer)"]
+    Login["cargo login
+    crates.io API token"]
+    Publish["cargo publish"]
+    Registry["crates.io
+    Package available worldwide"]
+
+    Dev --> Docs --> Fmt --> Version --> Login --> Publish --> Registry
+
+    classDef step fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef final fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Dev,Docs,Fmt,Version,Login,Publish step
+    class Registry final
 ```
+
+### Diagram 2: Semantic Versioning (SemVer)
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    SemVer["MAJOR.MINOR.PATCH e.g. 1.4.2"]
+    SemVer --> Major["MAJOR: 1 to 2
+    Breaking change
+    Existing users must update code"]
+    SemVer --> Minor["MINOR: 4 to 5
+    Backwards-compatible new feature
+    Existing code still works"]
+    SemVer --> Patch["PATCH: 2 to 3
+    Bug fix only
+    No new features"]
+
+    classDef breaking fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    classDef feature fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef fix fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Major breaking
+    class Minor feature
+    class Patch fix
+```
+
 
 ---
 

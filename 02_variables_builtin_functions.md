@@ -32,58 +32,159 @@ By the end of this day, you will understand:
 ## Deep Explanation
 
 ### Variables and Immutability
-In most programming languages (Python, JavaScript, C++), when you create a variable, you can change its value at any time. 
-In Rust, variables are **immutable by default**. Once a value is bound to a variable name, you cannot change that value.
+In most programming languages (Python, JavaScript, C++), when you create a variable, you can change its value at any time. In Rust, variables are **immutable by default**. Once a value is bound to a variable name, you cannot change that value.
 
-**Why does Rust do this?** 
-Immutability provides safety and easy concurrency. If a value cannot change, you never have to worry about another part of your code (or another thread) modifying the data underneath you. It forces you to be explicit about your intentions.
+**Why does Rust do this?** Immutability provides safety and easy concurrency. If a value cannot change, you never have to worry about another part of your code (or another thread) modifying the data underneath you. It forces you to be *explicit* about intent. Mutability is opt-in, not opt-out.
 
 ### The `mut` Keyword
-When you *do* want a variable to change, you must explicitly opt-in to mutability by adding the `mut` keyword. This acts as a signal to future readers of the code (and the compiler) that the state will change.
+When you *do* want a variable to change, you must explicitly opt-in by adding the `mut` keyword. This is a visible signal to future readers of the code (and the compiler) that this variable's state will change over time. **No surprises.**
 
 ### Shadowing
-Shadowing allows you to declare a new variable with the same name as a previous variable. The new variable "shadows" the old one. 
-This is fundamentally different from `mut`. With `mut`, you change the *value* of an existing memory slot. With shadowing, you are creating a completely *new* memory slot and variable, which means you can even change the data type!
+Shadowing allows you to declare a *new* variable with the same name as a previous one. The new variable **shadows** the old one — it completely replaces it in the current scope.
 
-### Constants
-Constants are values that are bound to a name and are *never* allowed to change. Unlike variables, you cannot use `mut` with constants, and their type must **always** be explicitly annotated. They are evaluated at compile time.
+This is fundamentally different from `mut`:
+- **`mut x`**: Changes the *value* stored in the existing memory slot. The type is locked.
+- **`let x`** (shadowing): Creates a completely *new* memory slot and variable. You can even change the data type! The old slot becomes inaccessible (shadowed).
+
+### Constants (`const`)
+Constants are values bound to a name and **never** allowed to change. Key differences from `let`:
+
+| Feature | `let` | `const` |
+|:---|:---|:---|
+| Default | Immutable | Always immutable |
+| `mut` allowed | Yes | No |
+| Type annotation | Optional (inferred) | Required |
+| Where valid | Inside functions | Anywhere (global OK) |
+| Evaluated | At runtime | At compile time |
+| Naming | `snake_case` | `SCREAMING_SNAKE_CASE` |
+
+### Rust's Scalar Data Types
+Rust is statically typed — every variable's type must be known at compile time.
+
+| Category | Types | Size | Notes |
+|:---|:---|:---|:---|
+| **Signed Integers** | `i8`, `i16`, `i32`, `i64`, `i128`, `isize` | 1–16 bytes | Default is `i32` |
+| **Unsigned Integers** | `u8`, `u16`, `u32`, `u64`, `u128`, `usize` | 1–16 bytes | Cannot be negative |
+| **Floats** | `f32`, `f64` | 4, 8 bytes | Default is `f64` (double precision) |
+| **Boolean** | `bool` | 1 byte | `true` or `false` |
+| **Character** | `char` | **4 bytes** | Unicode Scalar Value (supports emoji!) |
 
 ---
 
 ## Internal Working: The Stack Memory
 
-To understand variables, you need a basic mental model of memory.
-When you run a program, the OS gives it memory to use. Rust divides this into the **Stack** and the **Heap**. 
+When a function runs, the OS allocates a **Stack Frame** — a block of contiguous memory for all of that function's local variables. The Stack operates on a strict Last-In, First-Out (LIFO) model.
 
-- **The Stack**: Fast, organized, and strictly Last-In, First-Out (LIFO). All data on the stack must have a **known, fixed size at compile time**. The primitive types we learn today (like `i32`, `bool`, `char`) are pushed onto the Stack. When a function finishes, all its Stack variables are instantly popped off and destroyed.
-- **The Heap**: Used for data whose size might change or isn't known at compile time (like dynamic Strings). We will explore this deeply in Day 11.
+- **The Stack**: Extremely fast. All data must have a **known, fixed size at compile time**. The primitive types (`i32`, `bool`, `char`, `f64`) are pushed onto the Stack. When the function scope closes, the entire stack frame is instantly popped — O(1) cleanup.
+- **The Heap**: A large shared pool for data whose size is *unknown* at compile time or can grow dynamically (like `String`, `Vec<T>`). Heap allocation involves finding a free block and is significantly slower. We explore this in detail on Day 11.
 
 ---
 
 ## Visual Explanation
 
-Let's visualize the difference between Mutability and Shadowing in Stack Memory.
-
-- **Mutability (`mut x`)**: Replaces the value in the exact same physical memory address.
-- **Shadowing (`let x`)**: Creates a completely new memory allocation, effectively hiding the old one until the new one goes out of scope.
-
-### Mermaid Diagram: Shadowing vs Mutability
+### Diagram 1: Mutability vs Shadowing — What Actually Happens in Memory
 
 ```mermaid
-graph TD
-    subgraph "Mutability (let mut y = 5; y = 10;)"
-        MemY[Memory Address 0x02]
-        Val5(Value: 5) -.->|Overwritten by| Val10(Value: 10)
-        MemY --> Val10
+---
+config:
+  theme: forest
+  layout: elk
+---
+flowchart LR
+    subgraph MutExample["Mutability: let mut y = 5; y = 10;"]
+        direction TB
+        M1["Stack Address 0x08
+        ──────────────
+        y : i32
+        value = 5"]
+        M2["Stack Address 0x08
+        ──────────────
+        y : i32
+        value = 10"]
+        M1 -->|"y = 10 overwrites in-place"| M2
     end
 
-    subgraph "Shadowing (let x = 5; let x = 'A';)"
-        MemX1[Memory Address 0x04] --> OldX(Value: 5)
-        MemX2[Memory Address 0x08] --> NewX(Value: 'A')
-        Note[Variable 'x' now points to 0x08. <br> 0x04 is hidden/shadowed.]
-        OldX -.-> Note
-        NewX -.-> Note
+    subgraph ShadowExample["Shadowing: let x = 5; let x = 'A';"] 
+        direction TB
+        S1["Stack Address 0x04
+        ──────────────
+        x : i32
+        value = 5  (hidden)"]
+        S2["Stack Address 0x0C
+        ──────────────
+        x : char
+        value = 'A'  (active)"]
+        S1 -->|"new let x creates new slot"| S2
     end
+
+    classDef active fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef hidden fill:#F2F3F4,stroke:#AEB6BF,stroke-width:2px,color:#aaa
+    class M2,S2 active
+    class S1 hidden
+```
+
+### Diagram 2: Rust Integer Type Hierarchy
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Integers["Integer Types"]
+    Signed["Signed\n(can be negative)"]
+    Unsigned["Unsigned\n(zero and positive only)"]
+
+    Integers --> Signed
+    Integers --> Unsigned
+
+    Signed --> i8["i8\n-128 to 127"]
+    Signed --> i16["i16\n-32,768 to 32,767"]
+    Signed --> i32["i32 ← default\n-2.1B to 2.1B"]
+    Signed --> i64["i64\n-9.2×10¹⁸ to 9.2×10¹⁸"]
+    Signed --> i128["i128\nenormous range"]
+    Signed --> isize["isize\npointer-sized"]
+
+    Unsigned --> u8["u8\n0 to 255"]
+    Unsigned --> u16["u16\n0 to 65,535"]
+    Unsigned --> u32["u32\n0 to 4.3B"]
+    Unsigned --> u64["u64\n0 to 18.4×10¹⁸"]
+    Unsigned --> u128["u128\nenormous range"]
+    Unsigned --> usize["usize\npointer-sized"]
+
+    classDef signed fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef unsigned fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef root fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class Signed,i8,i16,i32,i64,i128,isize signed
+    class Unsigned,u8,u16,u32,u64,u128,usize unsigned
+    class Integers root
+```
+
+### Diagram 3: Stack Frame — How Variables Live in Memory
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart TB
+    subgraph Program["Running Program"]
+        subgraph Main["main() Stack Frame"]
+            V1["x : i32 = 5\n  (4 bytes)"]
+            V2["flag : bool = true\n  (1 byte)"]
+            V3["pi : f64 = 3.14\n  (8 bytes)"]
+            V4["letter : char = 'A'\n  (4 bytes)"]
+        end
+        V1 --> V2 --> V3 --> V4
+        Drop["Scope closes: entire frame
+        is instantly popped (O(1))"]
+        V4 --> Drop
+    end
+
+    classDef frame fill:#EBF5FB,stroke:#2E86C1,stroke-width:2px
+    classDef drop fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class V1,V2,V3,V4 frame
+    class Drop drop
 ```
 
 ---

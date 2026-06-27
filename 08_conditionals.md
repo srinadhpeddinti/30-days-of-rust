@@ -56,33 +56,125 @@ Because Jumping can slow down the CPU (interrupting its pipeline), modern CPUs u
 
 ## Visual Explanation
 
-Let's visualize how an `if` expression evaluates to a single value that can be bound to a variable.
-
-### Mermaid Diagram: If Let Expression
+### Diagram 1: if-else Decision Flow
 
 ```mermaid
-graph TD
-    Start[let number =]
-    
-    IfExpr{"if condition"}
-    Start --> IfExpr
-    
-    TrueBranch["{ 5 }"]
-    FalseBranch["{ 6 }"]
-    
-    IfExpr -->|true| TrueBranch
-    IfExpr -->|false| FalseBranch
-    
-    Assign((number receives value))
-    
-    TrueBranch --> Assign
-    FalseBranch --> Assign
-    
-    Assign --> End[println!]
-    
-    style TrueBranch fill:#2e7d32,stroke:#fff,color:#fff
-    style FalseBranch fill:#c62828,stroke:#fff,color:#fff
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Start(["start"])
+    C1{"score >= 90?"}
+    C2{"score >= 70?"}
+    C3{"score >= 50?"}
+    GA["Grade: A"]
+    GB["Grade: B"]
+    GC["Grade: C"]
+    GF["Grade: F"]
+
+    Start --> C1
+    C1 -->|Yes| GA
+    C1 -->|No| C2
+    C2 -->|Yes| GB
+    C2 -->|No| C3
+    C3 -->|Yes| GC
+    C3 -->|No| GF
+
+    classDef pass fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef fail fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class GA,GB,GC pass
+    class GF fail
 ```
+
+### Diagram 2: match vs if let
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph IfLet["if let -- single pattern"]
+        IL["if let Some(x) = value {
+        use x
+        } else { handle None }"]
+        ILN["Simple for one pattern"]
+    end
+    subgraph Match["match -- exhaustive"]
+        MA["match value {
+        Some(x) => ...,
+        None => ...,
+        }"]
+        MAN["Compiler ensures ALL cases covered"]
+    end
+
+    classDef iflet fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef match fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class IL,ILN iflet
+    class MA,MAN match
+```
+
+
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Start(["start"])
+    C1{"score >= 90?"}
+    C2{"score >= 70?"}
+    C3{"score >= 50?"}
+    A["Grade: A"]
+    B["Grade: B"]
+    C["Grade: C"]
+    F["Grade: F"]
+
+    Start --> C1
+    C1 -->|Yes| A
+    C1 -->|No| C2
+    C2 -->|Yes| B
+    C2 -->|No| C3
+    C3 -->|Yes| C
+    C3 -->|No| F
+
+    classDef pass fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef fail fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class A,B,C pass
+    class F fail
+```
+
+### Diagram 2: `if let` vs `match` — Pattern Matching Power
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph IfLet["if let — single pattern"]
+        IL["if let Some(x) = value {
+        // use x
+        }
+        else { /* handle None */ }"]
+        ILN["Simple, concise
+        Use for one pattern"]
+    end
+    subgraph Match["match — exhaustive"]
+        MA["match value {
+        Some(x) => ...,
+        None    => ...,
+        }"]
+        MAN["Exhaustive — compiler
+        ensures ALL cases covered"]
+    end
+
+    classDef iflet fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef match fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    class IL,ILN iflet
+    class MA,MAN match
+```
+
 
 ---
 

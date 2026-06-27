@@ -62,32 +62,68 @@ Operators take expressions as inputs and return a new expression as output. This
 
 ## Visual Explanation
 
-Let's visualize how Rust prevents integer overflow panics using a state diagram. This shows what happens internally when an 8-bit unsigned integer (`u8`) tries to exceed its maximum value (255).
-
-### Mermaid Diagram: Integer Overflow Handling
+### Diagram 1: Integer Overflow Handling in Debug vs Release
 
 ```mermaid
+---
+config:
+  theme: base
+---
 stateDiagram-v2
-    [*] --> Value254: let mut x: u8 = 254;
-    Value254 --> Value255: x += 1;
-    
-    state "Value is 255 (Max limit)" as Value255
-    
-    Value255 --> DebugMode: x += 1 (Debug Build)
-    Value255 --> ReleaseMode: x += 1 (Release Build)
-    
-    DebugMode --> Panic: Overflow Detected!
-    state Panic {
-        [*] --> Crash
-        note right of Crash: Program exits safely to prevent bugs
+    [*] --> V254 : let mut x u8 = 254
+    V254 --> V255 : x += 1
+
+    state "Value = 255 (u8 MAX)" as V255
+
+    V255 --> Debug : Debug build
+    V255 --> Release : Release build
+
+    state Debug {
+        [*] --> Panic
+        Panic : thread panicked at arithmetic overflow
     }
-    
-    ReleaseMode --> Wrap: Silent Wraparound
-    state Wrap {
-        [*] --> Value0
-        note right of Value0: x becomes 0 (Two's complement wrapping)
+
+    state Release {
+        [*] --> Wrap
+        Wrap : x wraps to 0 (two's complement)
     }
+
+    Debug --> [*]
+    Release --> [*]
 ```
+
+### Diagram 2: Operator Precedence (Highest to Lowest)
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    P1["1 (Highest) — Field access: a.b, method calls: a.method()"]
+    P2["2 — Unary: -a, !a, *a, &a, &mut a"]
+    P3["3 — Casting: a as T"]
+    P4["4 — Multiplication: * / %"]
+    P5["5 — Addition: + -"]
+    P6["6 — Bit shifts: << >>"]
+    P7["7 — Bitwise AND: &"]
+    P8["8 — Bitwise XOR: ^"]
+    P9["9 — Bitwise OR: |"]
+    P10["10 — Comparison: == != < > <= >="]
+    P11["11 — Logical AND: &&"]
+    P12["12 — Logical OR: ||"]
+    P13["13 — Range: .. ..="]
+    P14["14 (Lowest) — Assignment: = += -= *= /= etc."]
+
+    P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7
+    P7 --> P8 --> P9 --> P10 --> P11 --> P12 --> P13 --> P14
+
+    classDef high fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    classDef low fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    class P1,P2,P3 high
+    class P13,P14 low
+```
+
 
 ---
 

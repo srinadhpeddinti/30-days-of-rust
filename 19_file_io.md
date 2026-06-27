@@ -54,28 +54,54 @@ Rust's `File` struct is basically just a wrapper around this integer `3`. When t
 
 ## Visual Explanation
 
-Let's visualize the difference between loading an entire file into memory versus using a Buffered Reader.
-
-### Mermaid Diagram: Read vs BufReader
+### Diagram 1: File I/O Lifecycle
 
 ```mermaid
-graph TD
-    subgraph "fs::read_to_string"
-        Disk1[(10GB File)] -->|Loads 10GB| RAM1[RAM: Out of Memory!]
-        RAM1 --> Crash((Crash))
-    end
-    
-    subgraph "BufReader (Line by Line)"
-        Disk2[(10GB File)] -->|Loads 8KB Chunk| RAM2[RAM: 8KB Buffer]
-        RAM2 --> Process[Process 1 Line]
-        Process -->|Garbage Collect Line| Check{More lines?}
-        Check -->|Yes| Disk2
-        Check -->|No| Done((Done))
-    end
-    
-    style Crash fill:#c62828,color:#fff
-    style Done fill:#2e7d32,color:#fff
+---
+config:
+  theme: forest
+---
+stateDiagram-v2
+    [*] --> Opening : File::open() or File::create()
+    Opening --> Reading : Ok(file) exists
+    Opening --> Writing : Ok(file) created
+    Opening --> ErrorState : Err(e) permission or not found
+    Reading --> Closed : read_to_string() complete
+    Writing --> Closed : write_all() complete
+    Closed --> [*] : File drops -- OS fd released automatically
+    ErrorState --> [*] : handle with ? or match
+
+    Closed : OS file descriptor released
+    ErrorState : io::Error returned to caller
 ```
+
+### Diagram 2: BufReader vs Direct Read
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart LR
+    subgraph Direct["Direct Read (small files)"]
+        DR["fs::read_to_string(path)
+        Reads ENTIRE file into String
+        Simple, one-liner
+        Risk: OOM on huge files"]
+    end
+    subgraph Buffered["BufReader (large files)"]
+        BR["BufReader::new(file)
+        .lines() iterator
+        Reads line-by-line
+        Constant memory usage"]
+    end
+
+    classDef direct fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef buf fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class DR direct
+    class BR buf
+```
+
 
 ---
 

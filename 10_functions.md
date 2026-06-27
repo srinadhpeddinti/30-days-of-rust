@@ -64,33 +64,55 @@ When the function ends, the entire Stack Frame is popped off instantly. All loca
 
 ## Visual Explanation
 
-Let's visualize the Call Stack. Imagine `main` calls `calculate_area`.
-
-### Mermaid Diagram: The Call Stack Execution
+### Diagram 1: Function Call Stack Frames
 
 ```mermaid
-sequenceDiagram
-    participant OS as Operating System
-    participant Main as main() Stack Frame
-    participant Calc as calculate_area(w, h) Stack Frame
+---
+config:
+  theme: forest
+---
+flowchart TB
+    subgraph Main["main() stack frame"]
+        M1["x: i32 = 5"]
+        M2["result: i32 = ?"]
+    end
+    subgraph Add["add(5, 3) stack frame"]
+        A1["a: i32 = 5"]
+        A2["b: i32 = 3"]
+        A3["return 8"]
+    end
 
-    OS->>Main: Starts Program
-    activate Main
-    Note over Main: let width = 5;<br>let height = 10;
-    
-    Main->>Calc: Calls calculate_area(5, 10)
-    activate Calc
-    Note over Calc: Pushes new frame.<br>w = 5, h = 10
-    
-    Note over Calc: Evaluates w * h (50)
-    
-    Calc-->>Main: Returns 50 (Pops frame)
-    deactivate Calc
-    
-    Note over Main: let area = 50;<br>println!
-    Main-->>OS: Program Ends
-    deactivate Main
+    M1 -->|"add(x, 3)"| Add
+    A3 -->|"returns 8"| M2
+    Add -->|"frame popped"| Main
+
+    classDef frame fill:#EBF5FB,stroke:#2E86C1,stroke-width:2px
+    class M1,M2,A1,A2,A3 frame
 ```
+
+### Diagram 2: Function Concepts in Rust
+
+```mermaid
+---
+config:
+  theme: neutral
+---
+flowchart LR
+    subgraph Concepts["Rust Function Concepts"]
+        Diverge["Diverging Functions
+        fn crash() -> !
+        Never returns (panic or infinite loop)"]
+        Early["Early Return
+        return value; or last_expr"]
+        Higher["Higher-Order Functions
+        fn apply(f: fn(i32)->i32, x: i32)
+        Functions as arguments or return values"]
+    end
+
+    classDef concept fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    class Diverge,Early,Higher concept
+```
+
 
 ---
 

@@ -53,36 +53,54 @@ This makes test suites incredibly fast. However, if your tests write to the same
 
 ## Visual Explanation
 
-Let's visualize the architecture of a Cargo project with both Unit Tests and Integration Tests, and how `cargo` processes them.
-
-### Mermaid Diagram: Test Compilation Architecture
+### Diagram 1: Test Types in Rust
 
 ```mermaid
-graph TD
-    subgraph "src/lib.rs"
-        Code[pub fn add(a, b) -> i32]
-        
-        subgraph "#[cfg(test)] mod tests"
-            UnitTest["#[test] fn test_add()"]
-        end
-    end
-    
-    subgraph "tests/integration.rs"
-        IntTest["#[test] fn test_public_api()"]
-    end
-    
-    Command(cargo build) -->|Ignores Tests!| Binary[Optimized Application Binary]
-    
-    Command2(cargo test) -->|Compiles Code & Tests| TestRunner[Test Executable]
-    
-    Code --> Binary
-    Code --> TestRunner
-    UnitTest --> TestRunner
-    IntTest --> TestRunner
-    
-    style Binary fill:#1565c0,color:#fff
-    style TestRunner fill:#2e7d32,color:#fff
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    Tests["Rust Testing"]
+
+    Tests --> Unit["Unit Tests
+    #[test] in same file as code
+    Test internal functions
+    cargo test"]
+    Tests --> Integration["Integration Tests
+    tests/ directory
+    Test public API only
+    cargo test --test name"]
+    Tests --> DocTest["Documentation Tests
+    code in doc comments
+    Ensure examples compile and run
+    cargo test --doc"]
+
+    classDef type fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    class Unit,Integration,DocTest type
 ```
+
+### Diagram 2: Test Execution State Machine
+
+```mermaid
+---
+config:
+  theme: forest
+---
+stateDiagram-v2
+    [*] --> Compile : cargo test
+    Compile --> Running : All tests compiled
+    Compile --> BuildFail : Compile error
+    Running --> Passed : assert! succeeded
+    Running --> Failed : assert! panicked
+    Running --> Ignored : has ignore attribute
+    Passed --> Summary
+    Failed --> Summary
+    Ignored --> Summary
+    Summary --> [*]
+    BuildFail --> [*]
+```
+
 
 ---
 

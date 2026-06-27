@@ -61,29 +61,110 @@ If you call a method on a smart pointer, Rust implicitly calls `*(pointer.deref(
 
 ## Visual Explanation
 
-Let's visualize how `Rc<T>` manages multiple owners on the Stack pointing to a single piece of data on the Heap.
-
-### Mermaid Diagram: Reference Counting
+### Diagram 1: The Smart Pointer Family Tree
 
 ```mermaid
-graph TD
-    subgraph "Stack"
-        A[let a = Rc::new(5)]
-        B[let b = Rc::clone(&a)]
-        C[let c = Rc::clone(&a)]
+---
+config:
+  theme: neutral
+---
+flowchart TD
+    SP["Smart Pointers"]
+
+    SP --> Box["Box<T>
+    Single Owner
+    Heap Allocation"]
+    SP --> Rc["Rc<T>
+    Shared Ownership
+    Single-Threaded"]
+    SP --> Arc["Arc<T>
+    Shared Ownership
+    Thread-Safe (Atomic)"]
+    SP --> RefCell["RefCell<T>
+    Interior Mutability
+    Runtime Borrow Checks"]
+    SP --> Mutex["Mutex<T>
+    Locked Access
+    Thread-Safe Mutation"]
+
+    Box -->|"Single Owner"| Heap1[(Heap)]
+    Rc -->|"Shared Read-Only"| Heap2[(Heap)]
+    Arc -->|"Shared + Thread-Safe"| Heap3[(Heap)]
+    RefCell -->|"Interior Mutability"| Heap4[(Heap)]
+    Mutex -->|"Locked Access"| Heap5[(Heap)]
+
+    Note1["Combine: Arc<Mutex<T>>
+    = shared + thread-safe + mutable"]
+    Arc & Mutex -.-> Note1
+
+    Note2["Combine: Rc<RefCell<T>>
+    = shared + mutable
+    (single-threaded only)"]
+    Rc & RefCell -.-> Note2
+
+    classDef sp fill:#D6EAF8,stroke:#1F618D,stroke-width:2px
+    classDef heap fill:#FCF3CF,stroke:#D4AC0D,stroke-width:2px
+    classDef note fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class Box,Rc,Arc,RefCell,Mutex sp
+    class Heap1,Heap2,Heap3,Heap4,Heap5 heap
+    class Note1,Note2 note
+```
+
+### Diagram 2: `Rc<T>` Reference Counting Lifecycle
+
+```mermaid
+---
+config:
+  theme: base
+---
+stateDiagram-v2
+    [*] --> Count1 : Rc::new(value)
+    Count1 --> Count2 : Rc::clone(&a)
+    Count2 --> Count3 : Rc::clone(&a)
+    Count3 --> Count2 : c goes out of scope
+    Count2 --> Count1 : b goes out of scope
+    Count1 --> Freed : a goes out of scope
+    Freed --> [*] : drop() called — memory freed
+
+    Count1 : strong_count = 1
+    Count2 : strong_count = 2
+    Count3 : strong_count = 3
+    Freed : strong_count = 0
+```
+
+### Diagram 3: `Box<T>` vs Raw Stack — Recursive Type Solution
+
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+    subgraph Broken["❌ Without Box — Infinite Size"]
+        direction TB
+        N1["Node { value, next: Node { value, next: Node { ... } } }"]
+        Err["Compiler Error: recursive type has infinite size"]
+        N1 --> Err
     end
-    
-    subgraph "Heap (Rc Allocation)"
-        Data(Value: 5)
-        Counter(Strong Count: 3)
+
+    subgraph Fixed["✅ With Box<T> — Fixed 8-byte Pointer"]
+        direction LR
+        Stack1["node1 (Stack)
+        value: 1
+        next: ptr"]
+        Heap1["(Heap) node2
+        value: 2
+        next: ptr"]
+        Heap2["(Heap) node3
+        value: 3
+        next: Nil"]
+        Stack1 -->|"Box<Node>"| Heap1 -->|"Box<Node>"| Heap2
     end
-    
-    A -->|Pointer| Data
-    B -->|Pointer| Data
-    C -->|Pointer| Data
-    
-    Note[When 'c' drops, Count becomes 2.<br>When 'b' drops, Count becomes 1.<br>When 'a' drops, Count becomes 0 -> FREE MEMORY!]
-    Counter -.-> Note
+
+    classDef err fill:#FADBD8,stroke:#C0392B,stroke-width:2px
+    classDef ok fill:#D5F5E3,stroke:#2E8B57,stroke-width:2px
+    class N1,Err err
+    class Stack1,Heap1,Heap2 ok
 ```
 
 ---
