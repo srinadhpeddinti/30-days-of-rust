@@ -1,8 +1,11 @@
 // 30 Days of Rust: Day 2 - Solution
 
-pub fn solve_exercise() -> bool {
-    // Solution implemented!
-    true
+pub fn add_two_numbers(a: i32, b: i32) -> i32 {
+    a + b
+}
+
+pub fn calculate_area(width: f64, height: f64) -> f64 {
+    width * height
 }
 
 fn main() {
@@ -14,7 +17,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_day_02() {
-        assert!(solve_exercise());
+    fn test_add_two_numbers() {
+        assert_eq!(add_two_numbers(5, 7), 12);
+        assert_eq!(add_two_numbers(-5, 5), 0);
+    }
+
+    #[test]
+    fn test_calculate_area() {
+        assert_eq!(calculate_area(2.0, 3.5), 7.0);
+        assert_eq!(calculate_area(10.0, 10.0), 100.0);
     }
 }
