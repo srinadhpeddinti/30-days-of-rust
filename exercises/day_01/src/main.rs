@@ -1,9 +1,12 @@
 // 30 Days of Rust: Day 1 - Exercise
 // Modify the functions below to make the tests pass!
 
-pub fn solve_exercise() -> bool {
-    // TODO: Implement the solution
-    todo!("Implement this function for Day 1")
+pub fn hello_world() -> &'static str {
+    todo!("Implement hello_world to return 'Hello, World!'")
+}
+
+pub fn greet(name: &str) -> String {
+    todo!("Implement greet to return 'Hello, <name>!'")
 }
 
 fn main() {
@@ -15,8 +18,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_day_01() {
-        // Ensure the exercise returns true
-        assert!(solve_exercise());
+    fn test_hello_world() {
+        assert_eq!(hello_world(), "Hello, World!");
+    }
+
+    #[test]
+    fn test_greet() {
+        assert_eq!(greet("Rust"), "Hello, Rust!");
+        assert_eq!(greet("World"), "Hello, World!");
     }
 }
